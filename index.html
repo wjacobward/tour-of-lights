@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apex Holiday Tour of Lights</title>
+<meta name="description" content="Pick houses from the Apex Holiday Tour of Lights and open a custom Google Maps route.">
+<meta name="theme-color" content="#0a1020">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wjacobward.github.io/tour-of-lights/">
+<meta property="og:title" content="Apex Holiday Tour of Lights route planner">
+<meta property="og:description" content="Map all 36 houses, filter out flashing lights, and open your route in Google Maps. Dec 5–31, nightly 6–9 pm.">
+<meta property="og:image" content="https://wjacobward.github.io/tour-of-lights/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Apex Holiday Tour of Lights route planner">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+  integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+  :root {
+    --bg: #0a1020;
+    --panel: #111a2e;
+    --panel-2: #1a2540;
+    --line: #2a3756;
+    --text: #eef3fb;
+    --muted: #9fadc7;
+    --accent: #ffd34d;
+    --accent-ink: #2b1d00;
+    --red: #ff4f5e;
+    --green: #3fd174;
+    --warn: #ffb347;
+    --radius: 12px;
+    --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --display: "Mountains of Christmas", "Atkinson Hyperlegible", cursive;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.4 var(--font);
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  #map { height: 100%; background: #080d1a; }
+
+  /* ---------- Panel ---------- */
+  .panel {
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .peek { padding: 16px 18px 14px; border-bottom: 1px solid var(--line); }
+  .brand h1 { white-space: nowrap; }
+  .brand h1 {
+    font: 700 31px/1.05 var(--display);
+    color: var(--text);
+    margin: 0;
+    letter-spacing: .3px;
+    text-shadow: 0 0 18px rgba(255,211,77,.35);
+  }
+  .brand h1 .r { color: var(--red); text-shadow: 0 0 16px rgba(255,79,94,.45); }
+  .brand h1 .g { color: var(--green); text-shadow: 0 0 16px rgba(63,209,116,.45); }
+  /* A short string of lights under the title */
+  .strand { display: block; width: 168px; height: 16px; margin-top: 4px; }
+  .strand .w { fill: none; stroke: #3a4868; stroke-width: 1.5; }
+  .strand circle { animation: twinkle 3.2s ease-in-out infinite; }
+  .strand circle:nth-of-type(2n) { animation-delay: -1.1s; }
+  .strand circle:nth-of-type(3n) { animation-delay: -2.2s; }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .strand circle { animation: none; } }
+  .brand .when { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .count { flex: 1; min-width: 120px; color: var(--muted); }
+  .count b { color: var(--text); font-size: 17px; }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    border-radius: 999px;
+    padding: 9px 14px;
+    text-decoration: none;
+    color: var(--text);
+    display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary {
+    background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+    font-weight: 700;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  .hint { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .hint button { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
+
+  .body { overflow-y: auto; min-height: 0; flex: 1; padding-bottom: 24px; }
+  .section { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .section h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--muted); margin: 0 0 10px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .section h2 .aside { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .empty { color: var(--muted); font-size: 13.5px; margin: 0; }
+
+  ol.route, ul.stops { list-style: none; margin: 0; padding: 0; }
+  .leg-head { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 1px; margin: 10px 0 2px; }
+  .leg-head:first-child { margin-top: 0; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+  .row-main {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+    background: none; border: 0; padding: 5px 4px; text-align: left; border-radius: 8px;
+  }
+  .row-main:hover { background: var(--panel-2); }
+  .row-text { min-width: 0; display: flex; flex-direction: column; }
+  .row-text b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-text small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.is-done .row-text b { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(159,173,199,.5); }
+  .row.is-done .ico-wrap { filter: grayscale(1); opacity: .55; }
+  .ord {
+    flex: none; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 700; font-size: 13px; display: grid; place-items: center;
+  }
+  .ico-wrap { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%;
+    border: 2px solid var(--c); display: grid; place-items: center; background: #16203a; }
+  .ico-wrap svg { width: 22px; height: 22px; color: var(--c); }
+  .bolt { color: var(--warn); font-size: 12px; flex: none; }
+  .icon-btn {
+    flex: none; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    display: grid; place-items: center; font-size: 16px; line-height: 1;
+  }
+  .icon-btn:hover { border-color: var(--muted); color: var(--text); }
+  .icon-btn[aria-pressed="true"].add { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .icon-btn.seen { font-size: 11px; }
+  .icon-btn[aria-pressed="true"].seen { background: #34405c; color: var(--text); border-color: #56658a; }
+
+  details.group { margin-top: 4px; }
+  details.group summary {
+    cursor: pointer; padding: 6px 0; font-weight: 700; list-style: none;
+    display: flex; align-items: center; gap: 8px;
+  }
+  details.group summary::-webkit-details-marker { display: none; }
+  details.group summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  details.group[open] summary::before { transform: rotate(90deg); }
+  details.group summary .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  details.group summary small { color: var(--muted); font-weight: 400; }
+
+  /* Town route presets */
+  .presets { margin-bottom: 12px; }
+  .presets .filter-label { margin-top: 0; }
+  .preset-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .preset {
+    flex: 1; min-width: 96px; justify-content: center;
+    border-color: var(--c); padding: 7px 10px; font-size: 13.5px;
+  }
+  .preset::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .preset small { color: var(--muted); }
+  .preset[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); font-weight: 700; }
+  .preset[aria-disabled="true"] { opacity: .4; }
+
+  /* Filters */
+  .filter-label { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; color: var(--muted); font-size: 13px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); font-weight: 700; }
+  .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  .footer { padding: 14px 18px; color: var(--muted); font-size: 12.5px; }
+  .footer p { margin: 0 0 8px; }
+  .footer .btn { font-size: 13px; padding: 6px 12px; }
+
+  /* ---------- Map pins ---------- */
+  .pin {
+    position: relative; width: 40px; height: 40px; border-radius: 50%;
+    background: #16203a; border: 3px solid var(--c);
+    display: grid; place-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.6);
+    transition: transform .12s, box-shadow .12s;
+  }
+  .pin svg.main { width: 28px; height: 28px; color: var(--c); filter: drop-shadow(0 0 4px var(--c)); }
+  .pin .num {
+    position: absolute; top: -9px; right: -9px; min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 10px; background: var(--accent); color: var(--accent-ink);
+    font: 700 12px/20px var(--font); text-align: center; display: none;
+  }
+  .pin .flash { position: absolute; bottom: -7px; right: -6px; font-size: 13px; color: var(--warn); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .pin.sel { transform: scale(1.12); box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(255,211,77,.55); }
+  .pin.sel .num { display: block; }
+  .pin.done { filter: grayscale(1) brightness(.75); opacity: .5; }
+  .pin.done.sel { opacity: .85; }
+  .pin.moved { border-style: dashed; }
+  .pin.focus { outline: 2px solid #fff; outline-offset: 4px; }
+  .leaflet-marker-icon:focus-visible .pin { outline: 2px solid #fff; outline-offset: 3px; }
+  .you { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 3px solid #fff;
+    box-shadow: 0 0 0 6px rgba(255,211,77,.25); }
+
+  /* Leaflet theming */
+  .leaflet-container { font-family: var(--font); }
+  .leaflet-control-attribution { background: rgba(10,16,32,.75) !important; color: var(--muted); }
+  .leaflet-control-attribution a { color: #c6d1e6; }
+  .leaflet-bar a, .leaflet-bar a:hover { background: var(--panel); color: var(--text); border-bottom-color: var(--line); }
+  .leaflet-bar { border-color: var(--line) !important; }
+  .map-btn { font-size: 17px; line-height: 30px !important; }
+  .map-btn.on { color: var(--accent) !important; }
+
+  .card {
+    margin-top: 12px; padding: 12px; border-radius: var(--radius);
+    background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--c);
+    display: grid; grid-template-columns: auto 1fr auto; gap: 0 10px; align-items: start;
+  }
+  .card .ico-wrap { width: 40px; height: 40px; }
+  .card .ico-wrap svg { width: 28px; height: 28px; }
+  .card .tags:empty { display: none; }
+  .card .tags:empty + .card-actions { margin-top: 10px; }
+  .card h3 { margin: 0; font-size: 16.5px; line-height: 1.25; }
+  .card .meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .card .meta b { color: var(--c); font-weight: 700; }
+  .card .close { width: 28px; height: 28px; font-size: 15px; }
+  .card .more { grid-column: 2 / 4; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; padding: 2px 8px 2px 4px;
+    border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+  .tag svg { width: 18px; height: 18px; }
+  .tag.warn { color: var(--warn); border-color: rgba(255,179,71,.35); padding-left: 8px; }
+  .card-actions { display: flex; gap: 8px; }
+  .card-actions .btn { padding: 7px 12px; font-size: 13.5px; flex: 1; justify-content: center; }
+
+  .toast {
+    position: fixed; left: 50%; top: 16px; transform: translateX(-50%) translateY(calc(-100% - 48px));
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 8px 8px 16px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.5); z-index: 2000; transition: transform .25s;
+    max-width: calc(100vw - 32px);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast .btn { padding: 5px 12px; font-size: 13px; }
+  .toast .btn[hidden] { display: none; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---------- Phone layout: map full screen, panel as bottom sheet ---------- */
+  @media (max-width: 860px) {
+    body { display: block; }
+    #map { position: fixed; inset: 0; }
+    /* The sheet is always full height; it slides down so only .peek shows.
+       JS sets --sheet-y (collapsed offset) and --drag (live finger offset). */
+    .panel {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+      border-left: 0; border-top: 1px solid var(--line);
+      border-radius: 18px 18px 0 0;
+      height: 82dvh;
+      box-shadow: 0 -8px 30px rgba(0,0,0,.5);
+      padding-bottom: env(safe-area-inset-bottom);
+      transform: translateY(var(--sheet-y, 0px));
+      transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    }
+    .panel[data-expanded="true"] { transform: translateY(0); }
+    .panel.dragging { transform: translateY(var(--drag)); transition: none; }
+    .peek { padding: 0 16px 12px; border-bottom: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .grip {
+      display: block; width: 100%; height: 22px; margin: 0 0 2px; padding: 0;
+      border: 0; background: none; cursor: grab;
+    }
+    .grip::before {
+      content: ""; display: block; width: 40px; height: 5px; border-radius: 3px;
+      background: var(--line); margin: 9px auto 0;
+    }
+    .brand h1 { font-size: 26px; }
+    .body { display: flex; flex-direction: column; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+    .body > * { flex-shrink: 0; }
+    .sec-filters { order: -1; }
+    .section, .footer { padding-left: 16px; padding-right: 16px; }
+    .leaflet-top { top: env(safe-area-inset-top); }
+    /* Keep the map credits above the collapsed sheet. JS sets --peek-h. */
+    .leaflet-bottom { bottom: var(--peek-h, 0px); }
+  }
+  @media (min-width: 861px) { .grip { display: none; } }
+</style>
+</head>
+<body>
+
+<!-- Icon symbols, shared by map pins, lists and the house card -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bulb" viewBox="0 0 40 40">
+    <path d="M20 13c-6.5 0-10 6.5-10 12.5C10 32 14.5 37 20 37s10-5 10-11.5C30 19.5 26.5 13 20 13z" fill="currentColor"/>
+    <path d="M15.5 21c1-2.5 2.6-4 4.2-4.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <rect x="15" y="4" width="10" height="10" rx="2" fill="#2b2f38"/>
+    <path d="M15.5 7.5h9M15.5 10.5h9" stroke="#4a505c" stroke-width="1.2"/>
+  </symbol>
+</svg>
+
+<div id="map" role="application" aria-label="Map of Tour of Lights houses"></div>
+
+<aside class="panel" id="panel" data-expanded="false">
+  <div class="peek">
+    <button class="grip" id="grip" aria-expanded="false" aria-controls="body" aria-label="Show list and filters"></button>
+    <div class="brand">
+      <h1>Apex Holiday <span class="r">Tour</span> of <span class="g">Lights</span></h1>
+      <svg class="strand" viewBox="0 0 168 16" aria-hidden="true">
+        <path class="w" d="M0 4q21 8 42 0t42 0 42 0 42 0"/>
+        <circle cx="12" cy="9" r="3.5" fill="#ff4f5e"/><circle cx="33" cy="9" r="3.5" fill="#4fb0ff"/>
+        <circle cx="54" cy="9" r="3.5" fill="#ffd34d"/><circle cx="75" cy="9" r="3.5" fill="#3fd174"/>
+        <circle cx="96" cy="9" r="3.5" fill="#ff4f5e"/><circle cx="117" cy="9" r="3.5" fill="#4fb0ff"/>
+        <circle cx="138" cy="9" r="3.5" fill="#ffd34d"/><circle cx="159" cy="9" r="3.5" fill="#3fd174"/>
+      </svg>
+      <div class="when">Dec 5–31 · Nightly 6–9 pm</div>
+    </div>
+    <div class="summary">
+      <div class="count" id="count" aria-live="polite"></div>
+      <a class="btn primary" id="open" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div id="card" aria-live="polite"></div>
+  </div>
+
+  <div class="body" id="body">
+    <section class="section sec-route">
+      <h2>Your route <span class="aside" id="clear-wrap"></span></h2>
+      <div class="presets">
+        <div class="filter-label">Follow a town route, ordered from where you are</div>
+        <div class="preset-btns" id="presets"></div>
+      </div>
+      <ol class="route" id="route"></ol>
+    </section>
+
+    <section class="section sec-filters">
+      <h2>Filters <span class="aside" id="showing"></span></h2>
+      <div class="filter-label">Flashing lights</div>
+      <div class="seg" id="flash-seg" role="group" aria-label="Flashing lights filter">
+        <button data-flash="all">Show all</button>
+        <button data-flash="noIntense">Hide intense ⚡⚡</button>
+        <button data-flash="none">Hide any ⚡</button>
+      </div>
+      <label class="switch"><input type="checkbox" id="hide-done"> Hide houses I've visited</label>
+      <label class="switch"><input type="checkbox" id="spread"> Spread out overlapping pins</label>
+    </section>
+
+    <section class="section">
+      <h2>All stops</h2>
+      <div id="groups"></div>
+    </section>
+
+    <div class="footer">
+      <p>⚡ slow or low flashing lights · ⚡⚡ fast or intense flashing lights. Use caution if anyone in your car has a medical sensitivity.</p>
+      <p>With “Spread out overlapping pins” on, crowded pins are nudged apart. A dashed ring means a pin was moved; its line leads to the house's real spot.</p>
+      <p>Routes over 26 stops are split into legs, because the Google Maps app crashes on longer ones. Opening a route marks its houses visited. Use “seen” on any stop to change that by hand. Saved in this browser only.</p>
+      <button class="btn" id="reset">Reset visited houses</button>
+      <p style="margin-top:14px">Unofficial planner, not affiliated with the Town of Apex. House list from the town's 2026 Holiday Tour of Lights flyer. The tour is designed to be viewed by car; please be mindful of others' property.</p>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status"><span id="toast-msg"></span><button class="btn" id="toast-btn" hidden></button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+  integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+// ---------------------------------------------------------------------------
+// Data: from the town's 2026 Holiday Tour of Lights flyer (Red and Green routes).
+// flash: 0 none, 1 = * slow/low flashing, 2 = ** fast/intense flashing.
+// where: the address to show, when it differs from the one sent to Google Maps.
+// ---------------------------------------------------------------------------
+const ROUTES = {
+  red:   { label: 'Red',   color: 'var(--red)' },
+  green: { label: 'Green', color: 'var(--green)' },
+};
+const H = (route, n, name, addr, lat, lng, flash = 0, where) =>
+  ({ id: route[0] + n, route, n, name, addr, lat, lng, flash, where });
+
+const HOUSES = [
+  H('red', 1, 'Woodland Winter Wonderland', '314 Evening Star Dr, Apex, NC 27502', 35.7379613, -78.9007298),
+  H('red', 2, 'Ready for Christmas!', '825 Homestead Park Dr, Apex, NC 27502', 35.7369750, -78.9057433),
+  H('red', 3, 'Penguin Wonderland', '111 Homesong Way, Apex, NC 27502', 35.7352656, -78.9056269, 1),
+  H('red', 4, 'Pilot Mountain Lights', '2118 Pilot Mountain Ct, Apex, NC 27502', 35.7179645, -78.8943835),
+  H('red', 5, 'A Charlie Brown Christmas', '2332 Brasstown Ln, Apex, NC 27502', 35.7180236, -78.8954087),
+  H('red', 6, 'Christmas Train Display', '2015 Jerimouth Dr, Apex, NC 27502', 35.7205388, -78.8963235, 1),
+  H('red', 7, 'The Moore The Merrier', '108 Kinship Ln, Apex, NC 27502', 35.7244625, -78.9054187),
+  H('red', 8, "Michalski's Magical Lights", '2507 Olive Chapel Rd, Apex, NC 27502', 35.7276384, -78.9147252),
+  H('red', 9, 'Po Hous Farm Winter Wonderland', '2300 Richardson Rd, Apex, NC 27502', 35.7178537, -78.9265864, 2),
+  H('red', 10, 'Po Hous Farm Barnyard', '2321 Richardson Rd, Apex, NC 27502', 35.7182245, -78.9264319, 2),
+  H('red', 11, 'GnS Country Christmas', '2312 Richardson Rd, Apex, NC 27502', 35.7175017, -78.9265356),
+  H('red', 12, 'A Brighter Christmas', '3512 Old US 1 Hwy, New Hill, NC 27562', 35.6819424, -78.9333743),
+  H('red', 13, 'All Lit Up On Lovage Drive', '3456 Lovage Dr, Apex, NC 27502', 35.7364880, -78.9421756, 2),
+  H('red', 14, 'The Gingerbread House', '1264 Gloriosa St, Apex, NC 27523', 35.7369821, -78.9170289),
+  H('red', 15, 'Merry & Bright', '2746 Willow Rock Ln, Apex, NC 27523', 35.7758738, -78.9153372),
+  H('red', 16, 'The Grinch House', '225 Lansbrooke Ln, Apex, NC 27502', 35.7412275, -78.8960075),
+
+  H('green', 1, 'Jurassic Christmas', '103 Cameron Glen Dr, Apex, NC 27502', 35.7365571, -78.8705544),
+  H('green', 2, 'Silent Neon, Neon Bright', '612 W Chatham St, Apex, NC 27502', 35.7335820, -78.8588621),
+  H('green', 3, 'Joyful Junction: Where Holiday Favorites Meet', '1015 Haddon Hall Dr, Apex, NC 27502', 35.7436541, -78.8662355),
+  H('green', 4, 'Rogers Family Christmas Lights', '700 Bay Bouquet Ln, Apex, NC 27523', 35.7566959, -78.8295022, 2),
+  H('green', 5, 'Glory to God in the Highest', '633 Rose Laurel Ct, Apex, NC 27523', 35.7556810, -78.8315165),
+  H('green', 6, "The Who's Down in Whoville Like Christmas A LOT!", '711 Hillsford Ln, Apex, NC 27502', 35.7275911, -78.8259477, 2),
+  H('green', 7, 'Lilyford Lights', '2203 Lilyford Ln, Apex, NC 27502', 35.7263561, -78.8188036),
+  H('green', 8, "Friday's Front Lawn", '101 Trackimire Ln, Apex, NC 27539', 35.6910456, -78.8311008),
+  H('green', 9, 'Sugar Rush Meadows', '2407 Bingley Ct, Apex, NC 27539', 35.6940019, -78.8318301),
+  H('green', 10, 'Candy Cane Delight', '624 Briarcliff St, Apex, NC 27502', 35.7226310, -78.8421643, 2, '624–626 Briarcliff St'),
+  H('green', 11, 'Christmas Time on Lexington', '1209 Lexington Farm Rd, Apex, NC 27502', 35.7116713, -78.8556495),
+  H('green', 12, 'Hynus Winter Wonderland', '1114 Lexington Farm Rd, Apex, NC 27502', 35.7124943, -78.8546864),
+  H('green', 13, 'Harmonious Holidays', '1723 Pershore Dr, Apex, NC 27502', 35.7143731, -78.8699633),
+  H('green', 14, 'Merry Griswold Christmas Projections', '1679 Padstone Dr, Apex, NC 27502', 35.7128122, -78.8687275),
+  H('green', 15, 'Merry Melodies', '1408 Padstone Dr, Apex, NC 27502', 35.7193297, -78.8628217, 2),
+  H('green', 16, 'Winter Wonderland', '113 Gumdrop Path, Apex, NC 27502', 35.7256187, -78.8612513, 2),
+  H('green', 17, 'The Apex Star Wars House', '115 Homegate Cir, Apex, NC 27502', 35.7267689, -78.873392),
+  H('green', 18, 'An Upside Down Holiday', '318 Village Loop Dr, Apex, NC 27502', 35.7275767, -78.8774004, 1),
+  H('green', 19, 'Candy Cane Corner', '1705 White Dogwood Rd, Apex, NC 27502', 35.7306360, -78.8760183, 1),
+  H('green', 20, 'Swortz Family Winter Wonderland', '1405 Big Leaf Loop, Apex, NC 27502', 35.7315866, -78.8786474, 2),
+];
+const BY_ID = Object.fromEntries(HOUSES.map(h => [h.id, h]));
+// Path-style Maps links aren't held to the 10-stop cap of ?api=1 links, but the
+// Maps app crashes on more than 26 stops (phone testing), so longer routes become legs.
+const LEG_SIZE = 26;
+
+// ---------------------------------------------------------------------------
+// State (persisted per browser)
+// ---------------------------------------------------------------------------
+const STORE_KEY = 'tour-of-lights-2026';
+const state = {
+  selected: [],                  // house ids (set semantics; order is computed)
+  done: new Set(),
+  filters: { flash: 'all', hideDone: false, spreadPins: true },
+  lastRoute: null,               // { url, ids }
+  legStart: null,                // house id where the last opened leg ends
+  legStartAt: 0,                 // when that leg was opened (ms)
+};
+// A leg end from an earlier night is no place to start from: past this, start fresh.
+const LEG_START_TTL = 6 * 60 * 60 * 1000;
+let userLoc = null;
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (!s) return;
+    state.selected = (s.selected || []).filter(id => BY_ID[id]);
+    state.done = new Set((s.done || []).filter(id => BY_ID[id]));
+    if (s.filters) {
+      if (['all', 'noIntense', 'none'].includes(s.filters.flash)) state.filters.flash = s.filters.flash;
+      state.filters.hideDone = !!s.filters.hideDone;
+      if (typeof s.filters.spreadPins === 'boolean') state.filters.spreadPins = s.filters.spreadPins;
+    }
+    if (s.lastRoute && s.lastRoute.url) state.lastRoute = s.lastRoute;
+    if (BY_ID[s.legStart] && Date.now() - (s.legStartAt || 0) < LEG_START_TTL) {
+      state.legStart = s.legStart;
+      state.legStartAt = s.legStartAt;
+    }
+  } catch (e) { /* storage unavailable or corrupt: start fresh */ }
+}
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      selected: state.selected, done: [...state.done], filters: state.filters, lastRoute: state.lastRoute,
+      legStart: state.legStart, legStartAt: state.legStartAt,
+    }));
+  } catch (e) { /* ignore */ }
+}
+
+// ---------------------------------------------------------------------------
+// Route ordering: nearest neighbour + 2-opt on straight-line distance.
+// With a known location the path starts there; otherwise the best open path.
+// ---------------------------------------------------------------------------
+function dist(a, b) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+function pathLen(seq) { let s = 0; for (let i = 1; i < seq.length; i++) s += dist(seq[i - 1], seq[i]); return s; }
+function nearestNeighbour(start, pts) {
+  const seq = [start], left = pts.filter(p => p !== start);
+  while (left.length) {
+    const last = seq[seq.length - 1];
+    let bi = 0;
+    for (let i = 1; i < left.length; i++) if (dist(last, left[i]) < dist(last, left[bi])) bi = i;
+    seq.push(left.splice(bi, 1)[0]);
+  }
+  return seq;
+}
+function twoOpt(seq, lo) {
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = lo; i < seq.length - 1; i++) {
+      for (let k = i + 1; k < seq.length; k++) {
+        const a = seq[i - 1], b = seq[i], c = seq[k], e = seq[k + 1];
+        const before = (a ? dist(a, b) : 0) + (e ? dist(c, e) : 0);
+        const after = (a ? dist(a, c) : 0) + (e ? dist(b, e) : 0);
+        if (after < before - 1e-9) {
+          const mid = seq.slice(i, k + 1).reverse();
+          seq.splice(i, mid.length, ...mid);
+          improved = true;
+        }
+      }
+    }
+  }
+  return seq;
+}
+function optimize(houses, start) {
+  if (houses.length < 2) return houses.slice();
+  if (start) return twoOpt(nearestNeighbour(start, houses), 1).slice(1);
+  let best = null;
+  for (const h of houses) {
+    const seq = twoOpt(nearestNeighbour(h, houses), 0);
+    if (!best || pathLen(seq) < pathLen(best)) best = seq;
+  }
+  return best;
+}
+
+function mapsUrl(order) {
+  if (!order.length) return null;
+  // Same format as the town's links: every stop in the path. The empty first
+  // segment is the origin, so Google Maps starts from the device's location.
+  // The data suffix sets driving directions.
+  return 'https://www.google.com/maps/dir//' + order.map(h => encodeURIComponent(h.addr)).join('/') +
+    '/data=!4m2!4m1!3e0';
+}
+
+// ---------------------------------------------------------------------------
+// Rendering helpers
+// ---------------------------------------------------------------------------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-bulb"/></svg>`;
+const short = h => h.where || h.addr.split(',')[0];
+const bolts = h => h.flash ? `<span class="bolt" title="${h.flash === 2 ? 'Fast or intense' : 'Slow or low'} flashing lights">${'⚡'.repeat(h.flash)}</span>` : '';
+const isSel = id => state.selected.includes(id);
+
+function visible(h) { return isSel(h.id) || passesFilters(h); }
+function passesFilters(h) {
+  const f = state.filters;
+  if (f.hideDone && state.done.has(h.id)) return false;
+  if (f.flash === 'noIntense' && h.flash === 2) return false;
+  if (f.flash === 'none' && h.flash > 0) return false;
+  return true;
+}
+
+function pinHtml(h, orderNum) {
+  const cls = ['pin', isSel(h.id) && 'sel', state.done.has(h.id) && 'done', h.id === focusId && 'focus', movedIds.has(h.id) && 'moved'].filter(Boolean).join(' ');
+  return `<div class="${cls}" style="--c:${ROUTES[h.route].color}">
+    ${icon('main')}
+    <span class="num">${orderNum || ''}</span>
+    ${h.flash ? `<span class="flash">${'⚡'.repeat(h.flash)}</span>` : ''}
+  </div>`;
+}
+
+function cardHtml(h) {
+  const sel = isSel(h.id), done = state.done.has(h.id);
+  const tags = h.flash ? `<span class="tag warn">${'⚡'.repeat(h.flash)} ${h.flash === 2 ? 'Fast or intense' : 'Slow or low'} flashing</span>` : '';
+  return `<div class="card" style="--c:${ROUTES[h.route].color}">
+    <span class="ico-wrap">${icon()}</span>
+    <div>
+      <h3>${esc(h.name)}</h3>
+      <div class="meta"><b>${ROUTES[h.route].label} #${h.n}</b> · ${esc(short(h))}</div>
+    </div>
+    <button class="icon-btn close" data-act="unfocus" aria-label="Close house details">×</button>
+    <div class="more">
+    <div class="tags">${tags}</div>
+    <div class="card-actions">
+      <button class="btn ${sel ? '' : 'primary'}" data-act="toggle" data-id="${h.id}">${sel ? 'Remove from route' : 'Add to route'}</button>
+      <button class="btn" data-act="done" data-id="${h.id}">${done ? 'Not visited' : 'Mark visited'}</button>
+    </div>
+    </div>
+  </div>`;
+}
+
+function rowHtml(h, { orderNum } = {}) {
+  const sel = isSel(h.id), done = state.done.has(h.id);
+  const lead = orderNum ? `<span class="ord">${orderNum}</span>` : '';
+  const actions = orderNum
+    ? `<button class="icon-btn" data-act="toggle" data-id="${h.id}" title="Remove from route" aria-label="Remove ${esc(h.name)} from route">×</button>`
+    : `<button class="icon-btn add" data-act="toggle" data-id="${h.id}" aria-pressed="${sel}" title="${sel ? 'Remove from' : 'Add to'} route" aria-label="${sel ? 'Remove' : 'Add'} ${esc(h.name)} ${sel ? 'from' : 'to'} route">${sel ? '✓' : '+'}</button>
+       <button class="icon-btn seen" data-act="done" data-id="${h.id}" aria-pressed="${done}" title="${done ? 'Visited (tap to undo)' : 'Mark visited'}" aria-label="${done ? 'Unmark' : 'Mark'} ${esc(h.name)} visited">seen</button>`;
+  return `<li class="row ${done ? 'is-done' : ''}">
+    ${lead}
+    <button class="row-main" data-act="focus" data-id="${h.id}">
+      <span class="ico-wrap" style="--c:${ROUTES[h.route].color}">${icon()}</span>
+      <span class="row-text"><b>${esc(h.name)}</b><small>${esc(short(h))}</small></span>
+      ${bolts(h)}
+    </button>
+    ${actions}
+  </li>`;
+}
+
+// ---------------------------------------------------------------------------
+// Map
+// ---------------------------------------------------------------------------
+const map = L.map('map', { zoomControl: true, attributionControl: true });
+// Esri Dark Gray Canvas: no API key needed. Base layer plus a separate street-label layer.
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 16,
+  attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+}).addTo(map);
+L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 16, pane: 'shadowPane',
+}).addTo(map);
+
+const markers = {};
+for (const h of HOUSES) {
+  const m = L.marker([h.lat, h.lng], { title: h.name, riseOnHover: true, keyboard: true });
+  m.on('click', () => { focusId = h.id; toggle(h.id); });
+  // Leaflet only maps Enter to click on pins with popups, so handle the keyboard here.
+  m.on('keypress', e => {
+    const k = e.originalEvent.key;
+    if (k !== 'Enter' && k !== ' ') return;
+    e.originalEvent.preventDefault();
+    m.fire('click');
+  });
+  markers[h.id] = m;
+}
+const routeLine = L.polyline([], { color: '#ffd34d', weight: 3, opacity: .75, dashArray: '6 8', interactive: false }).addTo(map);
+let youMarker = null;
+
+// The house whose details show in the panel card (last pin tapped or list row clicked).
+let focusId = null;
+map.on('click', () => { if (focusId) { focusId = null; render(); } });
+
+// ---------------------------------------------------------------------------
+// Declutter: at the current zoom, push overlapping pins apart just far enough
+// to tap each one. A leg and dot mark the true spot of any pin that moved.
+// ---------------------------------------------------------------------------
+const PIN_GAP = 42;   // px between pin centres (pins are 40px)
+const DOT_CLEAR = 27; // px a pin keeps from any house's true-spot dot
+const MOVED_PX = 21;  // beyond this a pin no longer covers its own spot: draw a leg
+let movedIds = new Set();
+const legs = L.layerGroup().addTo(map);
+
+function layoutPins() {
+  const z = map.getZoom();
+  movedIds = new Set();
+  if (z === undefined) return;
+  const shown = HOUSES.filter(h => map.hasLayer(markers[h.id]));
+  if (!state.filters.spreadPins) {
+    legs.clearLayers();
+    shown.forEach(h => markers[h.id].setLatLng([h.lat, h.lng]));
+    return;
+  }
+  const anchor = shown.map(h => map.project([h.lat, h.lng], z));
+  // Place pins one at a time, each at the nearest free spot to its true
+  // location: clear of pins already placed and of every other house's dot.
+  // Isolated houses go first, so they stay put; crowded ones move outward.
+  const near = i => anchor.filter(q => q.distanceTo(anchor[i]) < 3 * PIN_GAP).length;
+  const crowd = anchor.map((_, i) => near(i));
+  const order = anchor.map((_, i) => i).sort((i, j) => crowd[i] - crowd[j] || i - j);
+  const pos = [], placed = [];
+  const free = (p, i) =>
+    placed.every(k => pos[k].distanceTo(p) >= PIN_GAP) &&
+    anchor.every((q, j) => j === i || q.distanceTo(p) >= DOT_CLEAR);
+  for (const i of order) {
+    // Search rings around the true spot, trying the "outward" direction first.
+    const others = anchor.filter((q, j) => j !== i && q.distanceTo(anchor[i]) < 3 * PIN_GAP);
+    const c = others.length ? others.reduce((acc, q) => acc.add(q), L.point(0, 0)).divideBy(others.length) : anchor[i];
+    const a0 = Math.atan2(anchor[i].y - c.y, anchor[i].x - c.x) || 0;
+    let spot = free(anchor[i], i) ? anchor[i] : null;
+    for (let r = 4; !spot && r < 800; r += 4) {
+      for (let k = 0; k < 36 && !spot; k++) {
+        const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 18;
+        const p = anchor[i].add(L.point(r * Math.cos(a), r * Math.sin(a)));
+        if (free(p, i)) spot = p;
+      }
+    }
+    pos[i] = spot || anchor[i];
+    placed.push(i);
+  }
+  legs.clearLayers();
+  shown.forEach((h, i) => {
+    const ll = map.unproject(pos[i], z);
+    markers[h.id].setLatLng(ll);
+    if (pos[i].distanceTo(anchor[i]) > MOVED_PX) {
+      movedIds.add(h.id);
+      L.polyline([[h.lat, h.lng], ll], { color: '#fff', weight: 1.5, opacity: .45, interactive: false }).addTo(legs);
+      L.circleMarker([h.lat, h.lng], { radius: 3, color: '#fff', weight: 1, fillColor: '#fff', fillOpacity: .9, interactive: false }).addTo(legs);
+    }
+  });
+}
+map.on('zoomend', render);
+
+// On phones, how much of the bottom of the map the sheet covers right now.
+// The sheet is always full height and slides down, so use what's on screen.
+function sheetCover() {
+  if (!phone.matches) return 0;
+  return panel.dataset.expanded === 'true' ? panel.offsetHeight : peek.offsetHeight;
+}
+function fitTo(latlngs, pad) {
+  map.fitBounds(L.latLngBounds(latlngs), {
+    paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad + sheetCover()],
+  });
+}
+function fitAll() { fitTo(HOUSES.map(h => [h.lat, h.lng]), 44); } // pins are 40px wide
+
+const MapButtons = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = `<a href="#" class="map-btn" id="locate" title="Use my location" aria-label="Use my location" role="button">◎</a>
+      <a href="#" class="map-btn" id="fit" title="Show all houses" aria-label="Show all houses" role="button">⤢</a>`;
+    L.DomEvent.disableClickPropagation(bar);
+    return bar;
+  },
+});
+new MapButtons().addTo(map);
+
+function locate(silent) {
+  if (!navigator.geolocation) { if (!silent) toast('Location is not available in this browser.'); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    if (!youMarker) youMarker = L.marker([userLoc.lat, userLoc.lng], {
+      icon: L.divIcon({ className: '', html: '<div class="you"></div>', iconSize: [16, 16] }),
+      interactive: false, keyboard: false, zIndexOffset: -100,
+    }).addTo(map);
+    else youMarker.setLatLng([userLoc.lat, userLoc.lng]);
+    document.getElementById('locate').classList.add('on');
+    if (!silent) state.legStart = null;
+    if (!silent) map.panTo([userLoc.lat, userLoc.lng]);
+    render();
+  }, err => {
+    if (!silent) toast(err.code === 1 ? 'Location permission was denied.' : 'Could not get your location.');
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+function toggle(id) {
+  state.selected = isSel(id) ? state.selected.filter(x => x !== id) : [...state.selected, id];
+  render();
+}
+function toggleDone(id) {
+  state.done.has(id) ? state.done.delete(id) : state.done.add(id);
+  render();
+}
+
+// A town route's houses that match the filters and haven't been visited yet.
+function presetIds(route) {
+  return HOUSES.filter(h => h.route === route && passesFilters(h) && !state.done.has(h.id)).map(h => h.id);
+}
+// Replace the route with a whole town route. The optimizer orders it from the
+// user's location, so ask for that if we don't have it yet.
+function usePreset(route) {
+  const ids = presetIds(route);
+  if (!ids.length) { toast(`No unvisited ${ROUTES[route].label} houses match your filters.`); return; }
+  const prev = { selected: state.selected.slice(), legStart: state.legStart };
+  state.selected = ids;
+  state.legStart = null;
+  focusId = null;
+  render();
+  // On phones, drop the sheet so the route is visible, then fit it above the peek.
+  if (phone.matches) setExpanded(false);
+  fitTo(ids.map(id => [BY_ID[id].lat, BY_ID[id].lng]).concat(userLoc ? [[userLoc.lat, userLoc.lng]] : []), 40);
+  if (!userLoc) locate(true);
+  const skipped = HOUSES.filter(h => h.route === route).length - ids.length;
+  const msg = `${ROUTES[route].label} route: ${ids.length} stops` + (skipped ? ` (${skipped} skipped: visited or filtered out)` : '') + '.';
+  if (prev.selected.length) toast(msg, 'Undo', () => { state.selected = prev.selected; state.legStart = prev.legStart; render(); });
+  else toast(msg);
+}
+
+let toastTimer;
+function toast(msg, actionLabel, action) {
+  const el = document.getElementById('toast'), btn = document.getElementById('toast-btn');
+  document.getElementById('toast-msg').textContent = msg;
+  btn.hidden = !actionLabel;
+  btn.textContent = actionLabel || '';
+  btn.onclick = () => { el.classList.remove('show'); action && action(); };
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), actionLabel ? 8000 : 3500);
+}
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+let currentOrder = [], routeLegs = [];
+
+// Render runs on every zoom, so only touch markup that changed. Otherwise live
+// regions re-announce and keyboard focus is lost each time.
+const lastHtml = new WeakMap();
+function setHtml(el, html) {
+  if (lastHtml.get(el) === html) return;
+  lastHtml.set(el, html);
+  el.innerHTML = html;
+}
+
+// When the focused pin or button is redrawn, put focus back on its replacement.
+function focusKey() {
+  const a = document.activeElement;
+  if (!a || a === document.body) return null;
+  const pin = HOUSES.find(h => markers[h.id].getElement() === a);
+  if (pin) return { pin: pin.id };
+  const sel = ['act', 'id', 'route', 'flash'].filter(k => a.dataset[k]).map(k => `[data-${k}="${a.dataset[k]}"]`).join('');
+  const box = sel && a.closest('#panel [id]');
+  return box ? { box: box.id, sel } : null;
+}
+function restoreFocus(k) {
+  if (!k || (document.activeElement && document.activeElement !== document.body)) return;
+  const el = k.pin ? markers[k.pin].getElement() : document.getElementById(k.box)?.querySelector(k.sel);
+  if (el) el.focus({ preventScroll: true });
+}
+
+// Where the route starts: the end of the last opened leg, else the user's location.
+function routeStart() {
+  if (state.legStart && Date.now() - state.legStartAt >= LEG_START_TTL) state.legStart = null;
+  if (state.legStart && !isSel(state.legStart)) return BY_ID[state.legStart];
+  return userLoc;
+}
+
+function render() {
+  const fk = focusKey();
+  const sel = state.selected.map(id => BY_ID[id]);
+  const start = routeStart();
+  currentOrder = optimize(sel, start);
+  const size = LEG_SIZE;
+  routeLegs = [];
+  for (let i = 0; i < currentOrder.length; i += size) routeLegs.push(currentOrder.slice(i, i + size));
+  const orderOf = Object.fromEntries(currentOrder.map((h, i) => [h.id, i + 1]));
+
+  // Markers
+  for (const h of HOUSES) {
+    if (visible(h)) markers[h.id].addTo(map); else markers[h.id].remove();
+  }
+  layoutPins();
+  for (const h of HOUSES) {
+    const m = markers[h.id], html = pinHtml(h, orderOf[h.id]);
+    if (lastHtml.get(m) !== html) {
+      lastHtml.set(m, html);
+      m.setIcon(L.divIcon({ className: '', html, iconSize: [40, 40], iconAnchor: [20, 20] }));
+    }
+    m.setZIndexOffset(isSel(h.id) ? 1000 : state.done.has(h.id) ? -500 : 0);
+  }
+  // Route preview follows the pins as drawn, so it lines up with nudged pins.
+  const pts = currentOrder.map(h => markers[h.id].getLatLng());
+  if (start && pts.length) pts.unshift([start.lat, start.lng]);
+  routeLine.setLatLngs(pts.length > 1 ? pts : []);
+  setHtml(document.getElementById('card'), focusId ? cardHtml(BY_ID[focusId]) : '');
+
+  // Summary
+  const n = currentOrder.length;
+  setHtml(document.getElementById('count'), !n
+    ? 'Tap houses on the map to start building a route'
+    : `<b>${n}</b> stop${n === 1 ? '' : 's'} ${state.legStart ? 'left' : 'picked'}` + (routeLegs.length > 1 ? ` · ${routeLegs.length} legs` : ''));
+  const open = document.getElementById('open');
+  const url = routeLegs.length ? mapsUrl(routeLegs[0]) : null;
+  if (url) { open.href = url; open.removeAttribute('aria-disabled'); }
+  else { open.removeAttribute('href'); open.setAttribute('aria-disabled', 'true'); }
+  open.textContent = routeLegs.length > 1 ? `Open next ${routeLegs[0].length} stops ↗` : 'Open in Google Maps ↗';
+
+  const hint = document.getElementById('hint');
+  const parts = [];
+  if (n && start && start.id === state.legStart) {
+    parts.push(`Continuing from ${esc(start.name)}, where your last leg ended. <button data-act="locate">Start from my location</button>`);
+  } else if (n > 1) {
+    parts.push(userLoc ? 'Ordered from your location.' : 'Ordered for the shortest drive. <button data-act="locate">Start from my location</button>');
+  }
+  if (state.lastRoute) parts.push(`<a href="${esc(state.lastRoute.url)}" target="_blank" rel="noopener" style="color:var(--accent)">Reopen last route ↗</a>`);
+  setHtml(hint, parts.join(' '));
+  hint.hidden = !parts.length;
+
+  // Route list
+  setHtml(document.getElementById('route'), !n
+    ? '<p class="empty">No stops yet. Tap a pin on the map or use + below.</p>'
+    : routeLegs.map((leg, k) => {
+        const first = k * size + 1;
+        const head = routeLegs.length > 1
+          ? `<li class="leg-head">Leg ${k + 1} · stop${leg.length > 1 ? `s ${first}–${first + leg.length - 1}` : ` ${first}`}${k === 0 ? ' · next' : ''}</li>` : '';
+        return head + leg.map((h, i) => rowHtml(h, { orderNum: first + i })).join('');
+      }).join(''));
+  setHtml(document.getElementById('presets'), Object.entries(ROUTES).map(([key, r]) => {
+    const ids = presetIds(key);
+    const on = ids.length > 0 && ids.length === state.selected.length && ids.every(isSel);
+    return `<button class="btn preset" data-act="preset" data-route="${key}" style="--c:${r.color}" aria-pressed="${on}"${ids.length ? '' : ' aria-disabled="true"'}
+      title="${ids.length ? `Route all ${ids.length} unvisited ${r.label} houses` : `No unvisited ${r.label} houses match your filters`}">${r.label} <small>${ids.length}</small></button>`;
+  }).join(''));
+  setHtml(document.getElementById('clear-wrap'), n ? '<button class="btn" data-act="clear" style="padding:3px 10px;font-size:12.5px">Clear</button>' : '');
+
+  // Filters
+  const f = state.filters;
+  document.querySelectorAll('#flash-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.flash === f.flash));
+  document.getElementById('hide-done').checked = f.hideDone;
+  document.getElementById('spread').checked = f.spreadPins;
+  const shown = HOUSES.filter(visible).length;
+  document.getElementById('showing').textContent = `Showing ${shown} of ${HOUSES.length} · ${state.done.size} visited`;
+
+  // All stops, grouped by town route
+  const groups = document.getElementById('groups');
+  const openGroups = new Set([...groups.querySelectorAll('details[open]')].map(d => d.dataset.route));
+  if (!groups.children.length) Object.keys(ROUTES).forEach(r => openGroups.add(r));
+  setHtml(groups, Object.entries(ROUTES).map(([key, r]) => {
+    const list = HOUSES.filter(h => h.route === key && visible(h));
+    return `<details class="group" data-route="${key}" ${openGroups.has(key) ? 'open' : ''}>
+      <summary style="--c:${r.color}"><span class="swatch"></span>${r.label} route <small>${list.length} shown</small></summary>
+      <ul class="stops">${list.map(h => rowHtml(h)).join('') || '<li class="empty">All filtered out.</li>'}</ul>
+    </details>`;
+  }).join(''));
+
+  restoreFocus(fk);
+  save();
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act], [data-flash]');
+  if (!t) return;
+  const id = t.dataset.id;
+  if (t.dataset.flash) { state.filters.flash = t.dataset.flash; render(); return; }
+  switch (t.dataset.act) {
+    case 'toggle': toggle(id); break;
+    case 'done': toggleDone(id); break;
+    case 'clear': state.selected = []; state.legStart = null; render(); break;
+    case 'locate': locate(false); break;
+    case 'preset': usePreset(t.dataset.route); break;
+    case 'unfocus': focusId = null; render(); break;
+    case 'focus': {
+      const h = BY_ID[id];
+      map.setView([h.lat, h.lng], Math.max(map.getZoom(), 15));
+      focusId = id;
+      render();
+      if (matchMedia('(max-width: 860px)').matches) setExpanded(false);
+      break;
+    }
+  }
+});
+
+document.getElementById('hide-done').addEventListener('change', e => { state.filters.hideDone = e.target.checked; render(); });
+document.getElementById('spread').addEventListener('change', e => { state.filters.spreadPins = e.target.checked; render(); });
+document.getElementById('locate').addEventListener('click', e => { e.preventDefault(); locate(false); });
+document.getElementById('fit').addEventListener('click', e => { e.preventDefault(); fitAll(); });
+
+// Opening a route opens the next leg only: those houses are marked visited and
+// leave the route, and the rest is re-ordered from where that leg ends.
+document.getElementById('open').addEventListener('click', () => {
+  if (!routeLegs.length) return;
+  const leg = routeLegs[0], ids = leg.map(h => h.id);
+  const prev = { selected: state.selected.slice(), done: new Set(state.done), legStart: state.legStart, legStartAt: state.legStartAt };
+  state.lastRoute = { url: mapsUrl(leg), ids };
+  ids.forEach(id => state.done.add(id));
+  state.selected = state.selected.filter(id => !ids.includes(id));
+  state.legStart = state.selected.length ? ids[ids.length - 1] : null;
+  state.legStartAt = Date.now();
+  // Let the link navigate first, then update the page.
+  setTimeout(() => {
+    render();
+    toast(`Marked ${ids.length} house${ids.length === 1 ? '' : 's'} visited.`, 'Undo', () => {
+      state.selected = prev.selected; state.done = prev.done; state.legStart = prev.legStart; state.legStartAt = prev.legStartAt; render();
+    });
+  }, 0);
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  if (!state.done.size) { toast('No houses are marked visited.'); return; }
+  if (confirm(`Clear "visited" from all ${state.done.size} houses?`)) { state.done.clear(); state.lastRoute = null; state.legStart = null; render(); }
+});
+
+// ---------------------------------------------------------------------------
+// Phone bottom sheet: drag the top area (or tap the grip) to open and close it
+// ---------------------------------------------------------------------------
+const panel = document.getElementById('panel');
+const peek = panel.querySelector('.peek');
+const grip = document.getElementById('grip');
+const phone = matchMedia('(max-width: 860px)');
+
+function setExpanded(on) {
+  panel.dataset.expanded = on;
+  grip.setAttribute('aria-expanded', on);
+  grip.setAttribute('aria-label', on ? 'Hide list and filters' : 'Show list and filters');
+  document.getElementById('body').inert = phone.matches && !on;
+}
+let justDragged = false;
+grip.addEventListener('click', () => { if (!justDragged) setExpanded(panel.dataset.expanded !== 'true'); });
+
+// How far down the sheet slides when collapsed, so only the peek area shows.
+function collapsedOffset() { return Math.max(0, panel.offsetHeight - peek.offsetHeight); }
+function syncSheet() {
+  panel.style.setProperty('--sheet-y', collapsedOffset() + 'px');
+  document.body.style.setProperty('--peek-h', peek.offsetHeight + 'px');
+}
+new ResizeObserver(syncSheet).observe(peek);
+phone.addEventListener('change', () => setExpanded(panel.dataset.expanded === 'true'));
+
+let drag = null;
+peek.addEventListener('pointerdown', e => {
+  if (!phone.matches || e.button !== 0) return;
+  if (e.target !== grip && e.target.closest('a, button, input, label')) return;
+  const base = panel.dataset.expanded === 'true' ? 0 : collapsedOffset();
+  drag = { id: e.pointerId, y0: e.clientY, base, max: collapsedOffset(), moved: false, last: e.clientY, t: e.timeStamp, v: 0 };
+});
+peek.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y0;
+  if (!drag.moved) {
+    if (Math.abs(dy) < 6) return;
+    drag.moved = true;
+    peek.setPointerCapture(e.pointerId);
+    panel.classList.add('dragging');
+  }
+  const dt = e.timeStamp - drag.t;
+  if (dt > 0) drag.v = (e.clientY - drag.last) / dt;
+  drag.last = e.clientY; drag.t = e.timeStamp;
+  const y = Math.min(drag.max, Math.max(0, drag.base + dy));
+  panel.style.setProperty('--drag', y + 'px');
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;
+  panel.classList.remove('dragging');
+  const y = Math.min(d.max, Math.max(0, d.base + e.clientY - d.y0));
+  // A flick decides; otherwise snap to whichever end is closer.
+  const open = Math.abs(d.v) > 0.4 ? d.v < 0 : y < d.max / 2;
+  setExpanded(open);
+  // Ignore the click the browser may fire right after a drag that started on the grip.
+  justDragged = true;
+  setTimeout(() => { justDragged = false; }, 0);
+}
+peek.addEventListener('pointerup', endDrag);
+peek.addEventListener('pointercancel', endDrag);
+
+window.addEventListener('resize', () => { map.invalidateSize(); syncSheet(); });
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+load();
+render();
+syncSheet();
+setExpanded(false);
+fitAll();
+// Only use location automatically if permission was already granted, to avoid a prompt on load.
+if (navigator.permissions && navigator.permissions.query) {
+  navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(true); }).catch(() => {});
+}
+</script>
+</body>
+</html>
